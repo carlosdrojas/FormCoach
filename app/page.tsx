@@ -65,11 +65,16 @@ export default function HomePage() {
   const frameBufferRef = useRef<CapturedFrame[]>([]);
   const recordingStartRef = useRef<number>(0);
   const recordingStateRef = useRef<RecordingState>('idle');
+  const modeRef = useRef<JumpMode>(mode);
+  const stopRecordingRef = useRef<() => void>(() => {});
 
-  // Keep ref in sync
+  // Keep refs in sync
   useEffect(() => {
     recordingStateRef.current = recordingState;
   }, [recordingState]);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
 
   // Load history on mount
   useEffect(() => {
@@ -89,7 +94,7 @@ export default function HomePage() {
 
     // Auto-stop after time limit
     if (frame.timestamp - recordingStartRef.current > AUTO_STOP_MS) {
-      stopRecording();
+      stopRecordingRef.current();
     }
   }, []);
 
@@ -128,6 +133,7 @@ export default function HomePage() {
   const stopRecording = useCallback(() => {
     setRecordingState('processing');
     const frames = [...frameBufferRef.current];
+    const currentMode = modeRef.current;
 
     // Process async-like (give UI a tick to show "processing")
     setTimeout(() => {
@@ -136,9 +142,9 @@ export default function HomePage() {
         return;
       }
 
-      const detectedPhases = detectPhases(mode, frames);
-      const jumpMetrics = computeMetrics(mode, frames, detectedPhases);
-      const fb = generateFeedback(mode, jumpMetrics);
+      const detectedPhases = detectPhases(currentMode, frames);
+      const jumpMetrics = computeMetrics(currentMode, frames, detectedPhases);
+      const fb = generateFeedback(currentMode, jumpMetrics);
 
       setPhases(detectedPhases);
       setMetrics(jumpMetrics);
@@ -149,7 +155,7 @@ export default function HomePage() {
       // Save to history
       const rep: RepRecord = {
         id: generateId(),
-        mode,
+        mode: currentMode,
         score: fb.score,
         metrics: jumpMetrics,
         cues: fb.cues,
@@ -160,7 +166,12 @@ export default function HomePage() {
       saveRep(rep);
       setReps(loadReps());
     }, 50);
-  }, [mode]);
+  }, []);
+
+  // Keep stopRecording ref in sync
+  useEffect(() => {
+    stopRecordingRef.current = stopRecording;
+  }, [stopRecording]);
 
   const handleSelectRep = useCallback((rep: RepRecord) => {
     setSelectedRep(rep);
