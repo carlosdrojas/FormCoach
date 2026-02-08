@@ -23,6 +23,22 @@ import {
 
 const MAX_BUFFER_FRAMES = 300; // ~10s at 30fps
 const AUTO_STOP_MS = 8000;
+const COUNTDOWN_SECONDS = 5;
+
+/** Play a short beep using the Web Audio API */
+function playBeep(frequency = 880, durationMs = 200) {
+  const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = frequency;
+  gain.gain.value = 0.5;
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start();
+  osc.stop(ctx.currentTime + durationMs / 1000);
+  osc.onended = () => ctx.close();
+}
 
 export default function HomePage() {
   const [mode, setMode] = useState<JumpMode>('standing');
@@ -40,6 +56,10 @@ export default function HomePage() {
   // History
   const [reps, setReps] = useState<RepRecord[]>([]);
   const [selectedRep, setSelectedRep] = useState<RepRecord | null>(null);
+
+  // Countdown
+  const [countdown, setCountdown] = useState<number>(0);
+  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Refs for recording
   const frameBufferRef = useRef<CapturedFrame[]>([]);
@@ -73,16 +93,37 @@ export default function HomePage() {
     }
   }, []);
 
-  const startRecording = useCallback(() => {
+  const beginRecording = useCallback(() => {
     frameBufferRef.current = [];
     recordingStartRef.current = performance.now();
+    playBeep(880, 300);
     setRecordingState('recording');
+  }, []);
+
+  const startRecording = useCallback(() => {
     setMetrics(null);
     setFeedback(null);
     setPhases([]);
     setShowReplay(false);
     setSelectedRep(null);
-  }, []);
+    setCountdown(COUNTDOWN_SECONDS);
+    setRecordingState('countdown');
+
+    // Play a low tick for each countdown second, then start recording
+    let remaining = COUNTDOWN_SECONDS;
+    playBeep(440, 100); // initial tick
+    countdownTimerRef.current = setInterval(() => {
+      remaining -= 1;
+      setCountdown(remaining);
+      if (remaining > 0) {
+        playBeep(440, 100); // tick
+      } else {
+        if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
+        countdownTimerRef.current = null;
+        beginRecording();
+      }
+    }, 1000);
+  }, [beginRecording]);
 
   const stopRecording = useCallback(() => {
     setRecordingState('processing');
@@ -141,7 +182,12 @@ export default function HomePage() {
   }, [selectedRep]);
 
   const handleReset = useCallback(() => {
+    if (countdownTimerRef.current) {
+      clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
     setRecordingState('idle');
+    setCountdown(0);
     setMetrics(null);
     setFeedback(null);
     setPhases([]);
@@ -256,6 +302,7 @@ export default function HomePage() {
             <CameraPose
               onFrame={handleFrame}
               recordingState={recordingState}
+              countdown={countdown}
               problematicJoints={feedback?.problematicJoints}
               showDebug={showDebug}
             />
@@ -272,6 +319,11 @@ export default function HomePage() {
             {recordingState === 'idle' && (
               <button onClick={startRecording} style={primaryBtnStyle}>
                 Start Rep
+              </button>
+            )}
+            {recordingState === 'countdown' && (
+              <button onClick={handleReset} style={{ ...primaryBtnStyle, background: '#f80' }}>
+                Cancel ({countdown})
               </button>
             )}
             {recordingState === 'recording' && (

@@ -105,7 +105,7 @@ export interface FeedbackResult {
 export type JumpMode = 'standing' | 'approach';
 
 // ── Recording state ─────────────────────────────────────────────────
-export type RecordingState = 'idle' | 'recording' | 'processing' | 'review';
+export type RecordingState = 'idle' | 'countdown' | 'recording' | 'processing' | 'review';
 
 // ── Rep history ─────────────────────────────────────────────────────
 export interface RepRecord {

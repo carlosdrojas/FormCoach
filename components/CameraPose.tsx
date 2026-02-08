@@ -22,6 +22,7 @@ import {
 interface CameraPoseProps {
   onFrame?: (frame: CapturedFrame) => void;
   recordingState: RecordingState;
+  countdown?: number;
   problematicJoints?: number[];
   showDebug?: boolean;
 }
@@ -34,7 +35,7 @@ const TARGET_FPS = 24;
 const FRAME_INTERVAL = 1000 / TARGET_FPS;
 
 const CameraPose = forwardRef<CameraPoseHandle, CameraPoseProps>(
-  ({ onFrame, recordingState, problematicJoints = [], showDebug = false }, ref) => {
+  ({ onFrame, recordingState, countdown = 0, problematicJoints = [], showDebug = false }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const landmarkerRef = useRef<PoseLandmarker | null>(null);
@@ -263,6 +264,32 @@ const CameraPose = forwardRef<CameraPoseHandle, CameraPoseProps>(
             }}
           >
             {status}
+          </div>
+        )}
+        {recordingState === 'countdown' && countdown > 0 && (
+          <div
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'rgba(0,0,0,0.4)',
+              borderRadius: 8,
+              pointerEvents: 'none',
+            }}
+          >
+            <div style={{
+              fontSize: 96,
+              fontWeight: 800,
+              color: '#fff',
+              textShadow: '0 0 30px rgba(68,170,255,0.8)',
+            }}>
+              {countdown}
+            </div>
           </div>
         )}
         {showDebug && !status && (
