@@ -205,11 +205,21 @@ const CameraPose = forwardRef<CameraPoseHandle, CameraPoseProps>(
 
         // Fire frame callback
         if (onFrame) {
+          // Capture image data for replay when recording
+          let imageData: ImageData | undefined;
+          if (recordingState === 'recording') {
+            try {
+              imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            } catch {
+              // ignore capture failures
+            }
+          }
           onFrame({
             landmarks: rawLandmarks,
             smoothedLandmarks,
             com: comPoint,
             timestamp: now,
+            imageData,
           });
         }
       },
